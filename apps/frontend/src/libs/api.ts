@@ -1,6 +1,8 @@
 import axios from 'axios'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
+// Khi deploy bằng Docker/Nginx, tránh hard-code localhost (localhost = máy người dùng).
+// Mặc định gọi relative path để Nginx proxy /api/* -> backend.
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://10.2.6.20:8000/api/v1'
 
 // 创建 axios 实例
 const api = axios.create({

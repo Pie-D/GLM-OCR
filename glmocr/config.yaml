@@ -60,13 +60,13 @@ pipeline:
   # OCR API client configuration (for self-hosted vLLM/SGLang)
   ocr_api:
     # Basic connection
-    api_host: 127.0.0.1
+    api_host: vllm
     api_port: 8080
 
     # Model name included in API requests.
     # Required for mlx_vlm.server (e.g. "mlx-community/GLM-OCR-bf16").
     # Set to null when using vLLM/SGLang (model is selected at server startup).
-    model: null
+    model: zai-org/GLM-OCR
 
     # URL construction: {api_scheme}://{api_host}:{api_port}{api_path}
     # Or set api_url directly to override

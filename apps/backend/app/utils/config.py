@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     environment: Literal["development", "testing", "production"] = "development"
 
+    # OCR 服务 (GLM-OCR Flask) - 可选，默认 http://localhost:5002/glmocr/parse
+    layout_ocr_url: Optional[str] = "http://ocr:5002/glmocr/parse"
+
     class Config:
         env_file = ".env"
         case_sensitive = True

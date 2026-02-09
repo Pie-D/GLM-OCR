@@ -208,7 +208,10 @@ class LayoutAndOCRClient:
 
                         # 解析JSON结果
                         try:
-                            all_results = json.loads(content)
+                            if isinstance(content, (list, dict)):
+                                all_results = content
+                            else:
+                                all_results = json.loads(content)
 
                             # 验证返回格式
                             if not isinstance(all_results, list):

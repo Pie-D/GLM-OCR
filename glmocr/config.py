@@ -188,6 +188,41 @@ class GlmOcrConfig(_BaseConfig):
 
 
 def load_config(path: Optional[Union[str, Path]] = None) -> GlmOcrConfig:
-    """Load config from YAML (returns a new instance each time)."""
+    """Load config from YAML, then apply env overrides (for Docker / vLLM)."""
+    import os
 
-    return GlmOcrConfig.from_yaml(path)
+    config = GlmOcrConfig.from_yaml(path)
+
+    # Override ocr_api from env
+    url = os.environ.get("GLMOCR_OCR_API_URL")
+    if url:
+        config.pipeline.ocr_api.api_url = url.strip()
+    else:
+        host = os.environ.get("GLMOCR_OCR_API_HOST")
+        if host is not None:
+            config.pipeline.ocr_api.api_host = host.strip()
+        port_str = os.environ.get("GLMOCR_OCR_API_PORT")
+        if port_str is not None:
+            try:
+                config.pipeline.ocr_api.api_port = int(port_str)
+            except ValueError:
+                pass
+
+    for env_key, attr in (
+        ("GLMOCR_OCR_CONNECT_TIMEOUT", "connect_timeout"),
+        ("GLMOCR_OCR_REQUEST_TIMEOUT", "request_timeout"),
+    ):
+        val = os.environ.get(env_key)
+        if val is not None:
+            try:
+                setattr(config.pipeline.ocr_api, attr, int(val))
+            except ValueError:
+                pass
+
+    maas_env = os.environ.get("GLMOCR_MAAS_ENABLED", "").strip().lower()
+    if maas_env in ("1", "true", "yes"):
+        config.pipeline.maas.enabled = True
+    elif maas_env in ("0", "false", "no"):
+        config.pipeline.maas.enabled = False
+
+    return config
