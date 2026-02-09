@@ -1,0 +1,10 @@
+FROM vllm/vllm-openai:nightly
+RUN apt update && apt install -y git
+# Cài transformers mới nhất từ GitHub để hỗ trợ kiến trúc glm_ocr
+RUN pip install --no-cache-dir git+https://github.com/huggingface/transformers.git
+
+# Image vllm/vllm-openai đã có ENTRYPOINT vllm sẵn,
+# nên CMD chỉ truyền thêm args như khi chạy:
+#   docker run vllm/vllm-openai:nightly --model zai-org/GLM-OCR --allowed-local-media-path / --port 8000
+CMD ["--model", "zai-org/GLM-OCR", "--allowed-local-media-path", "/", "--port", "8000", "--gpu-memory-utilization", "0.5"]
+

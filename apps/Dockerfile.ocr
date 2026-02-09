@@ -1,0 +1,42 @@
+# GLM-OCR Flask server (context = repo root khi build từ apps/docker-compose)
+# Build: docker compose build ocr (hoặc DOCKER_BUILDKIT=1 docker build -f apps/Dockerfile.ocr ..)
+FROM python:3.11-slim
+
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Deps hệ thống cho opencv/Flask
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1) Cài dependency nặng trước (torch, transformers, opencv) — layer này cache lâu
+#    BuildKit cache mount = tải wheel một lần, build sau dùng lại
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir \
+    'torch>=2.0.0' \
+    'torchvision>=0.15.0' \
+    'transformers>=4.30.0' \
+    'sentencepiece>=0.1.99' \
+    'accelerate>=0.20.0' \
+    'opencv-python>=4.8.0'
+
+# 2) Copy mã nguồn glmocr (khi chỉ sửa code, layer trên vẫn cache)
+COPY pyproject.toml setup.py README.md ./
+COPY glmocr ./glmocr
+
+# 3) Cài package local + deps còn lại (nhẹ). Layer này chạy lại khi đổi code nhưng rất nhanh
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir -e ".[layout]"
+
+# Port mặc định của glmocr.server
+EXPOSE 5002
+
+# ocr_api (vLLM) override bằng env: GLMOCR_OCR_API_HOST, GLMOCR_OCR_API_PORT hoặc GLMOCR_OCR_API_URL
+CMD ["python", "-m", "glmocr.server"]

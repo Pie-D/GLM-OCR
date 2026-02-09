@@ -1,0 +1,99 @@
+# Docker Compose: Frontend + Backend + OCR + vLLM
+# Chạy: từ thư mục apps → docker compose up -d
+#        từ repo root  → docker compose -f apps/docker-compose.yml up -d
+#
+# 4 service: vllm (model), ocr (GLM-OCR Flask), backend (task API), frontend (UI).
+# Cần GPU cho service vllm. Lần đầu vLLM sẽ tải model từ Hugging Face.
+
+services:
+  vllm:
+    build:
+      context: ..
+      dockerfile: apps/Dockerfile.vllm
+    image: vllm-glm-ocr:0502
+    container_name: glm-ocr-vllm
+    ports:
+      - "8088:8000"
+    volumes:
+      - vllm-cache:/root/.cache/huggingface
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+      # interval: 30s
+      # timeout: 15s
+      # start_period: 300s
+      # retries: 10
+      # test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/models')"]
+  ocr:
+    build:
+      context: ..
+      dockerfile: apps/Dockerfile.ocr
+    image: glm-ocr-ocr:0602
+    container_name: glm-ocr-ocr
+    ports:
+      - "5002:5002"
+    environment:
+      # Trỏ tới vLLM trong cùng compose (vLLM lắng nghe port 8000 *trong* container)
+      - GLMOCR_OCR_API_URL=http://vllm:8000/v1/chat/completions
+      # Timeout đủ cho vLLM khởi động chậm (giây)
+      - GLMOCR_OCR_CONNECT_TIMEOUT=120
+      - GLMOCR_OCR_REQUEST_TIMEOUT=300
+    command: ["python", "-m", "glmocr.server"]
+    depends_on:
+      - vllm
+      # vllm:
+      #   condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: glm-ocr-be:0902
+    container_name: glm-ocr-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DATABASE_URL=sqlite+aiosqlite:///./data/tasks.db
+      - OUTPUT_DIR=/app/data
+      - LAYOUT_OCR_URL=http://ocr:5002/glmocr/parse
+    volumes:
+      - backend-data:/app/data
+    depends_on:
+      - ocr
+    restart: unless-stopped
+    healthcheck:
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: glm-ocr-fe:0502
+    container_name: glm-ocr-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend-data:
+  vllm-cache:
